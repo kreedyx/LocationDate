@@ -402,3 +402,7 @@ header #header-language{flex:none}
   #choose-way .way-card{min-height:94px;padding:12px 14px}
   #choose-way .way-card small{margin-top:6px}
 }
+
+/* Consistent non-emoji arrows and uniform hero title weight on every device. */
+#choose-way .way-arrow{display:block;width:1em;height:1em;color:#100a0c}
+#home h1 em{font-family:inherit;font-weight:inherit}
