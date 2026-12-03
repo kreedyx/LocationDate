@@ -28,8 +28,8 @@ function orderTour(ids) {
   return [...new Set(ids)].filter(id => activities.some(a => a.id === id));
 }
 
-function recommendTour(profile) {
-  const candidates = activities.filter(a => !a.container && matchesPreferences(a, profile));
+function recommendTour(profile, excludedIds = []) {
+  const candidates = activities.filter(a => !a.container && !excludedIds.includes(a.id) && matchesPreferences(a, profile));
   const score = a => (a.peopleStatus === 'research' ? 4 : 0)
     + (a.experienceStyles.includes(profile.style) ? 2 : 0)
     + (profile.interests || []).filter(key => a.preferenceTags.includes(key)).length;

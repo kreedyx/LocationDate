@@ -30,18 +30,23 @@ $('#catalog-toggle').addEventListener('click', event => {
   $('#catalog-panel').inert = expanded;
 });
 
+function stationCard(a, tourPicker = false) {
+  const selected = state.tour.includes(a.id);
+  return `<article class="zone-game"><h3>${activityName(a)}</h3>
+    <p>${catalogMetadata(a)}</p><p>${a.categories.map(categoryName).join(' / ')}</p>
+    <div class="tour-tools"><button data-open-station="${a.id}">${t('detailsAction')}</button>
+    ${tourPicker && selected ? `<span tabindex="-1" data-in-tour="${a.id}">${t('tourIncluded')}</span>`
+      : `<button data-toggle="${a.id}">${t(selected ? 'remove' : 'add')}</button>`}</div></article>`;
+}
+
 function renderCatalog() {
   const stations = activities.filter(a => !a.container && matches(a));
   const shared = stations.filter(a => a.possibleSharedZone);
-  const card = a => `<article class="zone-game"><h3>${activityName(a)}</h3>
-    <p>${catalogMetadata(a)}</p><p>${a.categories.map(categoryName).join(' / ')}</p>
-    <div class="tour-tools"><button data-open-station="${a.id}">${t('detailsAction')}</button>
-    <button data-toggle="${a.id}">${t(state.tour.includes(a.id)?'remove':'add')}</button></div></article>`;
   $('#catalog-label').textContent = t('catalog');
   $('#catalog-content').innerHTML = `<p role="status">${fitText(stations.length, activities.filter(a => !a.container).length)}</p>
     <p class="quiet-note">${t('catalogHint')}</p>
-    ${shared.length ? `<h3>${t('sharedZoneTitle')}</h3><p>${t('sharedZoneNote')}</p><div class="catalog-grid">${shared.map(card).join('')}</div>` : ''}
-    <div class="catalog-grid">${stations.filter(a => !a.possibleSharedZone).map(card).join('')}</div>
+    ${shared.length ? `<h3>${t('sharedZoneTitle')}</h3><p>${t('sharedZoneNote')}</p><div class="catalog-grid">${shared.map(a => stationCard(a)).join('')}</div>` : ''}
+    <div class="catalog-grid">${stations.filter(a => !a.possibleSharedZone).map(a => stationCard(a)).join('')}</div>
     ${stations.length ? '' : `<p>${t('noResults')}</p>`}`;
   $('#museum-info').innerHTML = `<h3>${t('museumInfoTitle')}</h3><p>${t('museumInfo')}</p><p>${t('museumThemes')}</p>`;
 }
@@ -58,7 +63,7 @@ function renderStationMarkers(stations, image) {
     <g class="activity station-dot" data-id="${a.id}" role="button" tabindex="0"
       transform="translate(${(image ? floorImagePoints[a.sketchNumber] : a.point).join(' ')}) scale(${image ? 1.6 : 1})">
       <circle class="dot-hit" r="15"/>
-      <circle class="dot-ring" r="8"/>
+      <circle class="tour-locate-ring" r="13" aria-hidden="true"/><circle class="dot-ring" r="8"/>
       <circle class="dot-center" r="2"/>
       <path class="dot-tick" d="M-3 0 l2 2 l4 -4"/>
     </g>`).join('');
@@ -135,11 +140,28 @@ function openDiscovery(id, trigger) {
   dialog.showModal();
 }
 
+
+let storyIntroVisible = false;
+
 document.addEventListener('change', event => {
   const layer = event.target.dataset.mapLayer;
   if (!layer) return;
+  const showStoryIntro = layer === 'stories' && !mapLayers.stories && event.target.checked;
   mapLayers[layer] = event.target.checked;
+  if (showStoryIntro) {
+    stopAudio();
+    storyIntroVisible = true;
+    state.selected = null;
+    renderMap();
+    renderDetails();
+    if (matchMedia('(max-width:1100px)').matches) focusGuideView('details');
+    return;
+  }
   updateMapLayers();
+  if (layer === 'stories' && !mapLayers.stories && storyIntroVisible) {
+    storyIntroVisible = false;
+    renderDetails();
+  }
 });
 
 document.addEventListener('click', event => {
@@ -170,7 +192,7 @@ function renderSketchBackground(f, current) {
 
 function renderMap(){const f=floorGeometry[state.floor];const current=activities.filter(a=>a.floor===state.floor);$('#floor-title').innerHTML=`${floorName(state.floor)} <small>/ ${f.number}</small>`;const shown = current.filter(a=>a.point);$('#count').textContent=fitText(shown.filter(matches).length,shown.length);$('#map-location-note').innerHTML=`${t('mapLocationNote')} <a href="#station-catalog">${t('stationCatalogLink')} ↘</a>`;
 document.querySelectorAll('.floors [data-floor]').forEach(b=>{b.disabled=state.accessible&&b.dataset.floor!=='eg';b.classList.toggle('active',b.dataset.floor===state.floor);b.setAttribute('aria-pressed',b.dataset.floor===state.floor);});
-if($('#map').dataset.floor===state.floor){document.querySelectorAll('#map [data-id]').forEach(el=>{const a=activities.find(a=>a.id===el.dataset.id);el.classList.toggle('match',matches(a));el.classList.toggle('dim',!matches(a));el.classList.toggle('selected',isMapSelected(a));el.setAttribute('aria-pressed',isMapSelected(a));el.setAttribute('aria-label',[activityName(a), a.container ? '' : participantText(a), a.categories.map(categoryName).join(' / '), t(matches(a)?'fit':'notFit')].filter(Boolean).join(' · '));el.classList.toggle('in-tour',mapMembers(a).some(child=>state.tour.includes(child.id)));el.classList.toggle('completed',mapMembers(a).some(child=>state.tour.includes(child.id))&&mapMembers(a).filter(child=>state.tour.includes(child.id)).every(child=>state.completed.includes(child.id)));});updateMapLayers();return;}
+if($('#map').dataset.floor===state.floor){document.querySelectorAll('#map [data-id]').forEach(el=>{const a=activities.find(a=>a.id===el.dataset.id);el.classList.toggle('match',matches(a));el.classList.toggle('dim',!matches(a));el.classList.toggle('selected',isMapSelected(a));if(!isMapSelected(a))el.classList.remove('tour-locate');el.setAttribute('aria-pressed',isMapSelected(a));el.setAttribute('aria-label',[activityName(a), a.container ? '' : participantText(a), a.categories.map(categoryName).join(' / '), t(matches(a)?'fit':'notFit')].filter(Boolean).join(' · '));el.classList.toggle('in-tour',mapMembers(a).some(child=>state.tour.includes(child.id)));el.classList.toggle('completed',mapMembers(a).some(child=>state.tour.includes(child.id))&&mapMembers(a).filter(child=>state.tour.includes(child.id)).every(child=>state.completed.includes(child.id)));});updateMapLayers();return;}
 $('#map').dataset.floor=state.floor;
 renderMapTools();
 const image = f.image;
@@ -182,7 +204,7 @@ $('#map').innerHTML=`<svg viewBox="${viewBox}" role="group" aria-label="${floorN
   ${renderDiscoveryMarkers()}
   <g class="station-icons">${renderStationMarkers(current, image)}</g></svg>`;
 renderMap();
-document.querySelectorAll('#map [data-id]').forEach(el=>{const select=()=>{if(typeof stopAudio==='function')stopAudio();state.selected=el.dataset.id;renderMap();renderDetails();if(matchMedia("(max-width:1100px)").matches)$("#details").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"instant":"smooth",block:"start"});};el.addEventListener('click',select);el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select();}});});
+document.querySelectorAll('#map [data-id]').forEach(el=>{const select=()=>{if(currentGuideView()!=='explorer')navigateGuide('explorer',{scroll:false});showStation(el.dataset.id);};el.addEventListener('click',select);el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select();}});});
 document.querySelectorAll('.floors [data-floor]').forEach(b=>{b.disabled=state.accessible&&b.dataset.floor!=='eg';b.classList.toggle('active',b.dataset.floor===state.floor);b.setAttribute('aria-pressed',b.dataset.floor===state.floor);});}
 function detailFloor(activity) {
   const labels = language === 'de' ? {eg:'EG', og:'1. OG'} : {eg:'GF', og:'1st floor'};
@@ -197,8 +219,27 @@ function detailAccess(activity) {
 function renderDetails() {
   const activity = activities.find(item => item.id === state.selected);
   const details = $('#details');
+  const tourCount = state.tour.length;
+  const tourLink = tourCount ? `<a class="explore-tour-link" href="#tour-overview">${t('viewMyTour')} (${tourCount}) →</a>` : '';
+
+  if (!activity && storyIntroVisible && mapLayers.stories) {
+    details.innerHTML = `${tourLink}<article class="station-details">
+      <img class="museum-story-image" src="assets/Bildschirmfoto%202026-11-17%20um%2011.29.45.png" width="1124" height="1250" alt="Teddy">
+      <div class="station-detail-heading">
+        <h2>${t('storyIntroTitle')}</h2>
+        <button id="close-detail" type="button" aria-label="${t('close')}">×</button>
+      </div>
+      <p>${t('storyIntroDescription')}</p>
+    </article>`;
+    $('#close-detail').onclick = () => {
+      storyIntroVisible = false;
+      renderDetails();
+      $('[data-map-layer="stories"]')?.focus();
+    };
+    return;
+  }
   if (!activity) {
-    details.innerHTML = `<span class="section-label">${t('detailLabel')}</span>
+    details.innerHTML = `${tourLink}<span class="section-label">${t('detailLabel')}</span>
       <div class="empty-art">♡<span>↗</span></div><h2>${t('emptyTitle')}</h2><p>${t('emptyDetails')}</p>`;
     return;
   }
@@ -206,7 +247,7 @@ function renderDetails() {
   const instructions = stationInstructions[activity.id];
   const description = activityDescription(activity);
   const tourAction = state.tour.includes(activity.id) ? 'remove' : 'add';
-  details.innerHTML = `<article class="station-details">
+  details.innerHTML = `${tourLink}<article class="station-details">
     <div class="station-detail-heading">
       <h2>${activityName(activity)}</h2>
       <button id="close-detail" type="button" aria-label="${t('close')}">×</button>
@@ -223,12 +264,7 @@ function renderDetails() {
     <div id="audio-guide"></div>
     ${instructions ? `<section class="station-instructions" lang="de">${instructions}</section>` : ''}
   </article>`;
-  $('#close-detail').onclick = () => {
-    if (typeof stopAudio === 'function') stopAudio();
-    state.selected = null;
-    renderMap();
-    renderDetails();
-  };
+  $('#close-detail').onclick = event => returnFromGuide(event.currentTarget);
   if (typeof renderAudio === 'function') renderAudio();
 }
 function renderZoneGames(zone){return `<div class="zone-games"><h3>${t('gamesInZone')}</h3>${activities.filter(a=>a.parentZone===zone.id).map(a=>`<article class="zone-game ${matches(a)?'':'not-matching'}"><button class="zone-game-name" data-open-station="${a.id}">${familiaritySymbol(a)} ${activityName(a)} ↗</button><p>${familiarityText(a)}</p>${matches(a)?'':`<p>${t('notFit')}</p>`}<button class="zone-add" data-toggle="${a.id}">${t(state.tour.includes(a.id)?'remove':'add')}</button></article>`).join('')}</div>`;}
