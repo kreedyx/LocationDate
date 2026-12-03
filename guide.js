@@ -382,7 +382,12 @@ function setAnswer(value){if(questionStep===0){draft.visit=value;draft.count=val
 function nextQuestion(skip=false){if(skip){if(questionStep===0){draft.visit=null;draft.count=null;draft.people=null;}if(questionStep===1){draft.interests=[];draft.interest='';}if(questionStep===2)draft.style=null;if(questionStep===3){draft.accessible=false;draft.accessibleAnswer=null;}}questionStep=Math.min(questionStep+1,questionCount);renderQuestion();focusQuestion();}
 function instructionSpeechParts() {
   const instructions = $('#details .station-instructions');
-  if (!instructions || instructions.lang !== language) return [];
+  // Prefer the complete instructions in the current language; otherwise read only the short description.
+  if (!instructions || instructions.lang !== language) {
+    const description = $('#details #station-description');
+    const text = description?.textContent.trim().replace(/\s+/g, ' ');
+    return text ? [text] : [];
+  }
   return Array.from(instructions.querySelectorAll('p, li'))
     .filter(block => !block.closest('[data-no-speech]'))
     .map(block => {
