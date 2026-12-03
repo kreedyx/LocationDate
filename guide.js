@@ -46,9 +46,7 @@ function updateNavActive() {
 function renderLegalNotice() {
   $('#legal-notice').innerHTML = backButton() + '<h1>' + t('legalTitle') + '</h1>'
     + '<p>' + t('legalProject') + '</p><p>' + t('legalIndependent') + '</p>'
-    + '<h2>' + t('legalResponsible') + '</h2><p>' + t('legalResponsiblePlaceholder') + '</p>'
-    + '<h2>' + t('legalContact') + '</h2><p>' + t('legalContactPlaceholder') + '</p>'
-    + '<h2>' + t('legalAdditional') + '</h2><p>' + t('legalAdditionalPlaceholder') + '</p>';
+    + '<h2>' + t('legalResponsible') + '</h2><p>' + t('legalResponsibleNames') + '</p>';
   $('#legal-footer-link').textContent = t('legalTitle');
 }
 
